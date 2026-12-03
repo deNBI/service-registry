@@ -1,7 +1,7 @@
 -r base.txt
 
 # Testing
-pytest==8.3.4
+pytest==9.2.0
 pytest-django==4.9.0
 pytest-cov==6.0.0
 factory-boy==3.3.1            # Test fixtures / model factories
@@ -16,8 +16,9 @@ bandit==1.8.3                 # Security linting (SAST)
 
 # Documentation
 mkdocs==1.6.1
-mkdocs-material==9.6.7        # Material theme (readthedocs-style)
+mkdocs-material==9.8.2        # Material theme (readthedocs-style)
+pymdown-extensions==13.1.2    # Markdown extensions used by mkdocs-material
 
 # Development utilities
 ipython==8.31.0
-Werkzeug==3.1.3               # For runserver_plus with SSL
+Werkzeug==3.1.9               # For runserver_plus with SSL
