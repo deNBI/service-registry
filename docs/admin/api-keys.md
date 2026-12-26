@@ -71,7 +71,7 @@ Admin API keys give machine-to-machine access to the [Admin REST API](api.md): l
 | Scope  | Allowed HTTP methods       | When to use                                                    |
 | ------ | -------------------------- | -------------------------------------------------------------- |
 | `read` | GET / HEAD / OPTIONS only  | Read-only dashboards, reporting, scripts that only read        |
-| `full` | All methods (read + write) | Trusted internal integration that needs to create, change or deactivate records |
+| `full` | All methods (read + write) | Trusted internal integration that needs to edit submissions or create, change or deactivate reference data |
 
 New keys default to `full` in the form. Choose `read` unless the consumer needs to write.
 
@@ -83,7 +83,9 @@ A `read` key cannot change anything, but it can read everything the admin API re
 - all PIs, including their e-mail addresses (`/api/v1/pis/`);
 - all categories, service centres and bio.tools records.
 
-It never returns the internal contact fields, the submission IP or the user-agent hash. Treat every Admin API key, including `read` keys, as confidential, and do not embed one in a public web page.
+It never returns the internal contact fields, the submission IP or the user-agent hash.
+
+A `full` key can in addition edit any submission with `PATCH` and create, change or delete categories, service centres and PIs; this is intended. Status changes, maturity tags and API key management are not available through the API, only in the Django admin. Treat every Admin API key, including `read` keys, as confidential, and do not embed one in a public web page.
 
 ### Creating a key
 

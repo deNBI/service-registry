@@ -481,11 +481,12 @@ from apps.edam.models import EdamTerm
 proteomics = EdamTerm.objects.get(accession="topic_0121")
 subs = proteomics.submissions_by_topic.filter(status="approved")
 
-# Submissions tagged with any topic in Proteomics subtree
-proteomics_uris = EdamTerm.objects.filter(
+# Submissions tagged with any topic whose label contains "proteomics"
+# (substring match, not a subtree)
+proteomics_ids = EdamTerm.objects.filter(
     branch="topic", label__icontains="proteomics"
 ).values_list("id", flat=True)
-subs = ServiceSubmission.objects.filter(edam_topics__in=proteomics_uris).distinct()
+subs = ServiceSubmission.objects.filter(edam_topics__in=proteomics_ids).distinct()
 ```
 
 ### Adding EDAM terms programmatically (e.g. in tests or data migrations)

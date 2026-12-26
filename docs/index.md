@@ -68,7 +68,7 @@ A registration platform for de.NBI and ELIXIR-DE bioinformatics services, from s
 
 - :material-api: **REST API**
 
-    Register a service, then read and update it with its API key. Registry staff use Admin API keys for listing and reference data. Interactive docs at `/api/docs/` (Swagger UI) and `/api/redoc/` (ReDoc); OpenAPI schema at `/api/schema/`.
+    Register a service, then read and update it with its API key; access uses scoped API keys, not tokens. Registry staff use Admin API keys for listing and reference data, and only reference data supports full create, update and delete. Interactive docs at `/api/docs/` (Swagger UI) and `/api/redoc/` (ReDoc); OpenAPI schema at `/api/schema/`.
 
 - :material-shield-check: **Admin portal**
 

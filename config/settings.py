@@ -440,14 +440,19 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": (
         "REST API for the de.NBI & ELIXIR-DE Service Registration Platform.\n\n"
         "## Authentication\n\n"
-        "### Admin API Key (list all submissions)\n"
+        "### Admin API Key\n"
+        "For administrators and integrations. A **read** key can read all "
+        "submissions (in every status), reference data and bio.tools records. A "
+        "**full** key can also edit submissions and manage reference data. "
+        "Approving submissions, maturity tags and API key management are done in "
+        "the Django admin, not through the API.\n\n"
         "Create an admin API key in the Django admin under **API → Admin API Keys**. "
         "Choose scope (read-only or full) and copy the key. Then click **Authorize** "
         "above and enter:\n"
         "```\nAdminKey <paste-your-key-here>\n```\n\n"
         "### Submission API Key (access your own submission)\n"
-        "Your API key is returned once when you submit the registration form. "
-        "Click **Authorize** and enter:\n"
+        "Your API key is returned once when you register a service, through the "
+        "web form or `POST /api/v1/submissions/`. Click **Authorize** and enter:\n"
         "```\nApiKey <paste-your-api-key-here>\n```\n"
     ),
     "VERSION": _sc_api.get("version", "1.0.0"),
@@ -466,10 +471,10 @@ SPECTACULAR_SETTINGS = {
     "SWAGGER_UI_DIST": "/static/swagger-ui",
     "SWAGGER_UI_FAVICON_HREF": "/static/swagger-ui/favicon-32x32.png",
     "REDOC_DIST": "/static/redoc",
-    # Apply both schemes globally so every endpoint shows the lock icon.
-    # The scheme definitions themselves come from the OpenApiAuthenticationExtension
-    # subclasses in apps/api/spectacular_extensions.py (loaded via ApiConfig.ready).
-    "SECURITY": [{"AdminKey": []}, {"SubmissionApiKey": []}],
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "apps.api.spectacular_extensions.mark_create_consent_required",
+    ],
 }
 
 # ---------------------------------------------------------------------------

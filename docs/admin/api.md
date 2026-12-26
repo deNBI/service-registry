@@ -21,8 +21,8 @@ Authorization: AdminKey <key>
 
 | Response | When                                                                                       |
 | -------- | ------------------------------------------------------------------------------------------ |
-| 401      | No key, an unknown or revoked key, or `ApiKey` sent where only `AdminKey` is accepted       |
-| 403      | Valid key, but not allowed: a `read` key sending a write request, or a submission key calling an admin endpoint |
+| 401      | No key, an unknown or revoked key, or an `ApiKey` sent to the reference-data endpoints (they accept only `AdminKey`) |
+| 403      | Valid key, but not allowed: a `read` key sending a write request, or a submission `ApiKey` calling the submission list or the bio.tools list |
 
 Errors use the same envelope as the rest of the API: `{"error": {...}, "request_id": "..."}`.
 
@@ -76,11 +76,11 @@ List rows contain the same fields as the [detail response](../api-guide.md#retri
 
 ### Read or update any submission
 
-An Admin API key can also `GET` and `PATCH` `/api/v1/submissions/{id}/` for **any** submission (a `PATCH` needs a `full` key). The rules are the same as for a submission owner, described in [Using the API](../api-guide.md#update-your-submission): partial updates only (`PUT` returns 405), `service_name` cannot be changed, an approved service goes back to review when a non-exempt field changes, and the same notification e-mails are sent. The change log records the edit as `api:<key label>`. To change a service name or a status, use the Django admin.
+An Admin API key can also `GET` and `PATCH` `/api/v1/submissions/{id}/` for **any** submission (a `PATCH` needs a `full` key). The rules are the same as for a submission owner, described in [Using the API](../api-guide.md#update-your-submission): partial updates only (`PUT` returns 405), `service_name` cannot be changed, an approved service goes back to review when a non-exempt field changes, and the same notification e-mails are sent. The change log records the edit as `api:<key label>`. Status changes, maturity tags, service names and API key management are available only in the Django admin, not through the API.
 
 ## Reference data: categories, service centres, PIs {#reference-data-categories-service-centres-pis}
 
-These endpoints accept **only** the `AdminKey` scheme. All three resources follow the same pattern and are not paginated.
+These endpoints accept **only** the `AdminKey` scheme: a submission `ApiKey` gets `401`. A `read` key can list and retrieve; creating, updating (`PATCH`, `PUT`) and deleting need a `full` key (a `read` key gets `403`). All three resources follow the same pattern. The list endpoints return a plain JSON array and are not paginated.
 
 | Method   | URL pattern                | Description                             |
 | -------- | -------------------------- | --------------------------------------- |
@@ -168,10 +168,10 @@ bio.tools metadata is fetched for submissions that have a `biotools_url` and ref
 
 | Method | URL                               | Auth            | Description                                                      |
 | ------ | --------------------------------- | --------------- | ---------------------------------------------------------------- |
-| `GET`  | `/api/v1/biotools/`               | Admin API key   | List all bio.tools records; filter with `?biotools_id=` or `?submission=<uuid>` |
+| `GET`  | `/api/v1/biotools/`               | Admin API key   | List bio.tools records, 20 per page (`?page=`); filter with `?biotools_id=` or `?submission=<uuid>` |
 | `GET`  | `/api/v1/biotools/{biotools_id}/` | None            | One record, only if its submission is approved (404 otherwise)   |
 
-Both return the full record (the same fields as `biotoolsrecord` in a submission detail response).
+The list responds with the full record for each entry, the same fields as `biotoolsrecord` in a submission detail response; the compact summary with counts is only used inside the submission list. The record has no field linking back to the submission. A submission `ApiKey` gets `403` on the list.
 
 ```bash
 # List all synced bio.tools records
@@ -186,4 +186,4 @@ To re-sync records by hand, select them in **Admin → bio.tools Integration →
 
 ## Rate limits
 
-Requests with an Admin API key count against `RATE_LIMIT_API` (default 60 per minute, per key); over the limit the API answers `429`.
+Requests with an Admin API key count against `RATE_LIMIT_API` (default 60 per minute, per key). Requests without a key (the public bio.tools record and the EDAM endpoints) are limited to 10 per minute per client. Over the limit the API answers `429` in the error envelope.

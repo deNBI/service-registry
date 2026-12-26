@@ -163,7 +163,7 @@ Rows saved by older versions of the web form may hold HTML entities such as `&gt
 }
 ```
 
-**bio.tools record.** When your service has a bio.tools URL, `biotoolsrecord` holds the synced metadata:
+**bio.tools record.** When your service has a bio.tools URL, `biotoolsrecord` holds the synced metadata. Missing text values are empty strings, not `null`, and `sync_error` is `""` when the last sync succeeded. `version` is one string (several versions are joined with a comma). A topic URI that is not in the registry's EDAM data is returned in `edam_topics_resolved` as a stub: `accession` is taken from the URI, `branch` and `label` are `null`, and `url` is the URI.
 
 ```json
 "biotoolsrecord": {
@@ -173,30 +173,46 @@ Rows saved by older versions of the web form may hold HTML entities such as `&gt
   "name": "My Tool",
   "description": "A tool for ...",
   "homepage": "https://example.org/my-tool",
-  "version": ["1.0", "1.1"],
+  "version": "1.0, 1.1",
   "license": "MIT",
   "maturity": "Mature",
   "cost": "Free of charge",
   "tool_type": ["Web application", "Command-line tool"],
   "operating_system": ["Linux", "Mac"],
-  "edam_topic_uris": ["http://edamontology.org/topic_0091"],
+  "edam_topic_uris": ["http://edamontology.org/topic_0121"],
   "edam_topics_resolved": [
-    {"uri": "http://edamontology.org/topic_0091", "accession": "topic_0091", "label": "Proteomics"}
+    {
+      "uri": "http://edamontology.org/topic_0121",
+      "accession": "topic_0121",
+      "branch": "topic",
+      "label": "Proteomics",
+      "url": "https://edamontology.org/topic_0121"
+    }
   ],
   "functions": [
     {
       "position": 0,
       "operations": [{"uri": "http://edamontology.org/operation_0004", "term": "Operation"}],
-      "inputs": [{"data": {"uri": "...", "term": "Sequence"}, "formats": []}],
-      "outputs": [{"data": {"uri": "...", "term": "Report"}, "formats": []}],
-      "cmd": null,
-      "note": null
+      "inputs": [
+        {
+          "data": {"uri": "http://edamontology.org/data_2044", "term": "Sequence"},
+          "formats": [{"uri": "http://edamontology.org/format_1929", "term": "FASTA"}]
+        }
+      ],
+      "outputs": [
+        {
+          "data": {"uri": "http://edamontology.org/data_2048", "term": "Report"},
+          "formats": []
+        }
+      ],
+      "cmd": "",
+      "note": ""
     }
   ],
-  "publications": [{"doi": "10.1000/xyz", "pmid": null, "pmcid": null, "type": "Primary", "note": null}],
-  "documentation": [{"url": "https://example.org/docs", "type": "General", "note": null}],
-  "download": [],
-  "links": [],
+  "publications": [{"pmid": "", "doi": "10.1000/xyz", "pmcid": "", "type": "Primary", "note": ""}],
+  "documentation": [{"url": "https://example.org/docs", "type": "General"}],
+  "download": [{"url": "https://example.org/my-tool-1.1.tar.gz", "type": "Source code", "version": "1.1"}],
+  "links": [{"url": "https://github.com/example/my-tool", "type": "Repository"}],
   "last_synced_at": "2024-03-15T10:30:00Z",
   "sync_error": ""
 }
@@ -274,9 +290,24 @@ They are read-only in the API. They are cleared when a service leaves the Approv
 
 `GET /api/v1/edam/` — public, no authentication required. Returns all non-obsolete EDAM terms (not paginated).
 
-Filter: `?branch=topic|operation|data|format`, `?q=<search>` (searches label, definition and synonyms).
+Filters:
 
-`GET /api/v1/edam/{accession}/` — public. Look up by accession (e.g. `topic_0091`).
+- `?branch=topic|operation|data|format|identifier`
+- `?q=<search>`: case-insensitive match on label, definition and synonyms
+
+Each term has `uri`, `accession`, `branch`, `label` and `url`:
+
+```json
+{
+  "uri": "http://edamontology.org/topic_0121",
+  "accession": "topic_0121",
+  "branch": "topic",
+  "label": "Proteomics",
+  "url": "https://edamontology.org/topic_0121"
+}
+```
+
+`GET /api/v1/edam/{accession}/`: public. Look up by accession (e.g. `topic_0121`); the numeric database id is also accepted, a UUID is not. The detail adds `definition`, `synonyms`, `parent` (a compact term, or `null`) and `edam_version`.
 
 ```bash
 curl "https://service-registry.bi.denbi.de/api/v1/edam/?branch=topic&q=proteomics"
@@ -284,7 +315,7 @@ curl "https://service-registry.bi.denbi.de/api/v1/edam/?branch=topic&q=proteomic
 
 ### bio.tools record
 
-`GET /api/v1/biotools/{biotools_id}/` — public. Returns the synced bio.tools record of an approved service; `404` if there is none or the service is not approved.
+`GET /api/v1/biotools/{biotools_id}/`: public, no key needed. Returns the synced bio.tools record of an approved service; `404` if there is none or the service is not approved. The record has the same fields as `biotoolsrecord` above and no link back to the submission.
 
 ---
 
@@ -292,9 +323,9 @@ curl "https://service-registry.bi.denbi.de/api/v1/edam/?branch=topic&q=proteomic
 
 | Field                     | POST/PATCH | GET response | Notes                                                                            |
 | ------------------------- | ---------- | ------------ | -------------------------------------------------------------------------------- |
-| `internal_contact_name`   | required   | never        | Write-only; stored for admin use only                                            |
-| `internal_contact_email`  | required   | never        | Write-only; stored for admin use only                                            |
-| `data_protection_consent` | required   | never        | Write-only; must be `true`                                                       |
+| `internal_contact_name`   | required on `POST`, optional on `PATCH` | never | Write-only; stored for admin use only                                |
+| `internal_contact_email`  | required on `POST`, optional on `PATCH` | never | Write-only; stored for admin use only                                |
+| `data_protection_consent` | required on `POST` (must be `true`) | never | Write-only; never returned in responses                                  |
 | `primary_maturity_tag`    | ignored    | yes          | Set by the registry team. See [Maturity tags](#maturity-tags)                    |
 | `secondary_maturity_tags` | ignored    | yes          | Set by the registry team. See [Maturity tags](#maturity-tags)                    |
 | `service_description_html` | ignored   | yes          | Read-only; safe HTML rendering of `service_description`. See [Retrieve your submission](#retrieve-your-submission) |
@@ -329,4 +360,5 @@ Every response carries the request id in the `X-Request-ID` header. Include it w
 
 - Requests without a key (registering, EDAM lookups) are limited to 10 per minute per client.
 - Requests with your key are limited per submission (by default 60 per minute).
+- Going over a limit returns `429` in the error envelope described above.
 - Browsers on other sites cannot call the API unless the registry operators allow that origin (CORS is off by default).
