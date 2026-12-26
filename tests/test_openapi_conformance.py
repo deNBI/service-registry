@@ -405,3 +405,23 @@ def test_create_schema_requires_data_protection_consent(schema):
     assert "data_protection_consent" in component["required"]
     patched = schema["components"]["schemas"]["PatchedSubmissionDetail"]
     assert "data_protection_consent" not in patched.get("required", [])
+
+
+def _one_of_nodes(node):
+    if isinstance(node, dict):
+        if "oneOf" in node:
+            yield node["oneOf"]
+        for value in node.values():
+            yield from _one_of_nodes(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _one_of_nodes(value)
+
+
+def test_optional_strings_are_not_published_as_exclusive_alternatives(schema):
+    """An optional URL or e-mail is "a formatted string or an empty string".
+    Formats are not asserted by default in JSON Schema, so as oneOf both
+    alternatives match an empty string and validating clients reject it."""
+    empty = {"type": "string", "maxLength": 0}
+    offending = [alts for alts in _one_of_nodes(schema) if empty in alts]
+    assert not offending, f"{len(offending)} oneOf with an empty-string alternative"

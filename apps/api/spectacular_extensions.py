@@ -68,3 +68,31 @@ def mark_create_consent_required(result, generator, request, public):
         if "data_protection_consent" not in required:
             required.append("data_protection_consent")
     return result
+
+
+_EMPTY_STRING = {"type": "string", "maxLength": 0}
+
+
+def publish_optional_strings_as_any_of(result, generator, request, public):
+    """Publish "formatted string or empty string" alternatives as ``anyOf``.
+
+    drf-spectacular describes an optional URL or e-mail field as ``oneOf`` a
+    formatted string and an empty string. JSON Schema treats ``format`` as an
+    annotation by default, so an empty string matches both alternatives and a
+    client validating responses would reject it. ``anyOf`` allows the same
+    values without that conflict.
+    """
+
+    def walk(node):
+        if isinstance(node, dict):
+            alternatives = node.get("oneOf")
+            if isinstance(alternatives, list) and _EMPTY_STRING in alternatives:
+                node["anyOf"] = node.pop("oneOf")
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(result)
+    return result
