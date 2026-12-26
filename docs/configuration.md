@@ -387,7 +387,7 @@ RATE_LIMIT_VALIDATE=120/h       # Inline field validation (POST /register/valida
 RATE_LIMIT_PREVIEW=120/h        # Markdown description preview (POST /markdown-preview/); per signed-in user, else per IP
 ```
 
-REST API requests **without** a key (registering via the API, EDAM lookups) are limited to 10 per minute per client. This value is fixed in `config/settings.py`. The REST API answers `429` when a limit is exceeded; the web form endpoints answer `403`, except the description preview, which shows a "Too many previews" message instead.
+REST API requests **without** a key (registering via the API, EDAM lookups) are limited to 10 per minute per client; the API and the web forms count a client the same way. This value is fixed in `config/settings.py`. The REST API answers `429` when a limit is exceeded; the web form endpoints answer `403`, except the description preview, which shows a "Too many previews" message instead.
 
 !!! warning "Limits are bucketed per real client IP"
     The django-ratelimit limits (all of the above except `RATE_LIMIT_API`, which DRF applies per authenticated user or API key, and `RATE_LIMIT_PREVIEW` for signed-in users) are keyed on the real client IP, not `REMOTE_ADDR`
