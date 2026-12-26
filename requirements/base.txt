@@ -14,8 +14,8 @@ djangorestframework==3.18.3
 drf-spectacular==0.29.0       # OpenAPI 3.1 schema + Swagger UI + ReDoc
 
 # Task queue
-celery==5.6.2
-redis==7.3.0                  # Redis client (Celery broker)
+celery==5.7.0
+redis==8.2.1                  # Redis client (Celery broker)
 django-celery-results==2.6.0  # Store Celery results in Django DB
 
 # Security
