@@ -1125,6 +1125,21 @@ class TestAltchaChallengeView:
         assert "salt" in data
         assert "signature" in data
 
+    def test_response_has_exactly_the_widget_protocol_keys(self, client):
+        """The widget speaks the v1 protocol: the JSON shape must not change."""
+        from django.test import override_settings
+
+        with override_settings(ALTCHA_HMAC_KEY="test-hmac-key-shape"):
+            resp = client.get(reverse("submissions:altcha_challenge"))
+        assert resp.status_code == 200
+        assert set(resp.json()) == {
+            "algorithm",
+            "challenge",
+            "maxNumber",
+            "salt",
+            "signature",
+        }
+
     def test_get_challenge_includes_expiry_in_salt(self, client):
         """Challenge salt must include an expiry parameter."""
         from django.test import override_settings
@@ -1262,12 +1277,16 @@ class TestAltchaVerification:
         import base64
         import json
         from django.test import override_settings
-        from altcha import ChallengeOptions, create_challenge, solve_challenge
+        from altcha import (
+            ChallengeOptionsV1,
+            create_challenge_v1,
+            solve_challenge_v1,
+        )
 
         hmac_key = "test-hmac-key-solve"
-        options = ChallengeOptions(hmac_key=hmac_key, max_number=1000)
-        challenge = create_challenge(options)
-        solution = solve_challenge(
+        options = ChallengeOptionsV1(hmac_key=hmac_key, max_number=1000)
+        challenge = create_challenge_v1(options)
+        solution = solve_challenge_v1(
             challenge.challenge, challenge.salt, challenge.algorithm, 1000
         )
         payload = {
@@ -1373,15 +1392,19 @@ class TestAltchaVerification:
         import base64
         import json
         from django.test import override_settings
-        from altcha import ChallengeOptions, create_challenge, solve_challenge
+        from altcha import (
+            ChallengeOptionsV1,
+            create_challenge_v1,
+            solve_challenge_v1,
+        )
 
         sub = ServiceSubmissionFactory()
         self._setup_edit_altcha_session(client, sub)
 
         hmac_key = "test-hmac-key-edit-solve"
-        options = ChallengeOptions(hmac_key=hmac_key, max_number=1000)
-        challenge = create_challenge(options)
-        solution = solve_challenge(
+        options = ChallengeOptionsV1(hmac_key=hmac_key, max_number=1000)
+        challenge = create_challenge_v1(options)
+        solution = solve_challenge_v1(
             challenge.challenge, challenge.salt, challenge.algorithm, 1000
         )
         payload = {
@@ -1415,17 +1438,21 @@ class TestAltchaVerification:
         import datetime
         import json
         from django.test import override_settings
-        from altcha import ChallengeOptions, create_challenge, solve_challenge
+        from altcha import (
+            ChallengeOptionsV1,
+            create_challenge_v1,
+            solve_challenge_v1,
+        )
 
         hmac_key = "test-hmac-key-expired"
-        options = ChallengeOptions(
+        options = ChallengeOptionsV1(
             hmac_key=hmac_key,
             max_number=100,
             expires=datetime.datetime.now(datetime.timezone.utc)
             - datetime.timedelta(minutes=5),
         )
-        challenge = create_challenge(options)
-        solution = solve_challenge(
+        challenge = create_challenge_v1(options)
+        solution = solve_challenge_v1(
             challenge.challenge, challenge.salt, challenge.algorithm, 100
         )
         payload = {
@@ -1450,20 +1477,24 @@ class TestAltchaVerification:
         import datetime
         import json
         from django.test import override_settings
-        from altcha import ChallengeOptions, create_challenge, solve_challenge
+        from altcha import (
+            ChallengeOptionsV1,
+            create_challenge_v1,
+            solve_challenge_v1,
+        )
 
         sub = ServiceSubmissionFactory()
         self._setup_edit_altcha_session(client, sub)
 
         hmac_key = "test-hmac-key-edit-expired"
-        options = ChallengeOptions(
+        options = ChallengeOptionsV1(
             hmac_key=hmac_key,
             max_number=100,
             expires=datetime.datetime.now(datetime.timezone.utc)
             - datetime.timedelta(minutes=5),
         )
-        challenge = create_challenge(options)
-        solution = solve_challenge(
+        challenge = create_challenge_v1(options)
+        solution = solve_challenge_v1(
             challenge.challenge, challenge.salt, challenge.algorithm, 100
         )
         payload = {
