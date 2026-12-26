@@ -4,7 +4,7 @@ icon: material/package-variant-closed
 
 # Vendored Static Assets
 
-All third-party CSS and JavaScript is downloaded once and committed to `static/`, so pages load no files from a CDN. This is a project rule: browser requests to jsDelivr, Google Fonts, unpkg or any other CDN would send visitor data to third parties.
+All third-party CSS and JavaScript is downloaded once and committed to `static/`, so pages load no files from a CDN. This is a project rule: browser requests to jsDelivr, Google Fonts, unpkg or any other CDN would send visitor data to third parties. ReDoc's built-in "powered by" logo points to an external URL; the Content Security Policy blocks it, so it is never loaded.
 
 ## Current inventory
 
@@ -18,8 +18,8 @@ This is the single inventory of static files; the [Architecture](../architecture
 | HTMX            | 1.9.12  | `static/js/htmx.min.js`                                                            | All public pages (loaded in `base.html`): bio.tools prefill, inline field validation, catalogue; admin submission list |
 | Tom-Select      | 2.3.1   | `static/css/tom-select.bootstrap5.min.css`, `static/js/tom-select.complete.min.js` | Affiliation combobox (`submitter_affiliation`, `host_institute`)                         |
 | ALTCHA          | 2.3.0   | `static/js/altcha.min.js`                                                          | Registration and edit forms (CAPTCHA widget)                                             |
-| swagger-ui-dist | 5.18.2  | `static/swagger-ui/` (4 files)                                                     | `/api/docs/`                                                                             |
-| ReDoc           | 2.2.0   | `static/redoc/bundles/redoc.standalone.js`                                         | `/api/redoc/`                                                                            |
+| swagger-ui-dist | 5.36.0  | `static/swagger-ui/` (4 files)                                                     | `/api/docs/`                                                                             |
+| ReDoc           | 2.5.4   | `static/redoc/bundles/redoc.standalone.js`                                         | `/api/redoc/`                                                                            |
 
 **Project files**
 
@@ -67,7 +67,7 @@ WhiteNoise serves all of these through Gunicorn; `collectstatic` runs when the i
 === "swagger-ui-dist"
 
     ```bash
-    VERSION=5.18.3
+    VERSION=5.36.0
     BASE=https://cdn.jsdelivr.net/npm/swagger-ui-dist@${VERSION}
     for f in swagger-ui.css swagger-ui-bundle.js swagger-ui-standalone-preset.js favicon-32x32.png; do
         curl -sSfL ${BASE}/${f} -o static/swagger-ui/${f}
@@ -79,7 +79,7 @@ WhiteNoise serves all of these through Gunicorn; `collectstatic` runs when the i
 === "ReDoc"
 
     ```bash
-    VERSION=2.2.0
+    VERSION=2.5.4
     curl -sSfL https://cdn.jsdelivr.net/npm/redoc@${VERSION}/bundles/redoc.standalone.js \
         -o static/redoc/bundles/redoc.standalone.js
     ```

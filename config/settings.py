@@ -462,7 +462,7 @@ SPECTACULAR_SETTINGS = {
         "displayRequestDuration": True,
     },
     # Vendor swagger-ui and redoc locally — no CDN requests (GDPR).
-    # swagger-ui-dist 5.18.2, redoc 2.2.0 — vendored in static/swagger-ui/ and static/redoc/
+    # swagger-ui-dist 5.36.0, redoc 2.5.4 — vendored in static/swagger-ui/ and static/redoc/
     "SWAGGER_UI_DIST": "/static/swagger-ui",
     "SWAGGER_UI_FAVICON_HREF": "/static/swagger-ui/favicon-32x32.png",
     "REDOC_DIST": "/static/redoc",
