@@ -3,5 +3,3 @@
 # WSGI server
 gunicorn==27.0.1
 
-# Error tracking
-sentry-sdk[django]==2.19.2
