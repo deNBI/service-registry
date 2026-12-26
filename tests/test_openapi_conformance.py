@@ -339,3 +339,69 @@ def test_patch_response_matches_schema(schema, world, which, key):
     )
     assert resp.status_code == 200, resp.content[:300]
     _assert_conforms(schema, "patch", "/api/v1/submissions/{id}/", 200, resp.json())
+
+
+# ---------------------------------------------------------------------------
+# Published operations, parameters and security
+# ---------------------------------------------------------------------------
+
+
+def _security(schema, method, path):
+    return schema["paths"][path][method].get("security")
+
+
+def test_detail_path_parameters_describe_the_real_lookup(schema):
+    biotools = schema["paths"]["/api/v1/biotools/{id}/"]["get"]["parameters"]
+    edam = schema["paths"]["/api/v1/edam/{id}/"]["get"]["parameters"]
+    (bt,) = [p for p in biotools if p["name"] == "id"]
+    (ed,) = [p for p in edam if p["name"] == "id"]
+    assert bt["schema"] == {"type": "string"}, bt
+    assert "bio.tools ID" in bt["description"]
+    assert ed["schema"] == {"type": "string"}, ed
+    assert "accession" in ed["description"]
+
+
+def test_put_on_submissions_is_not_published(schema):
+    assert "put" not in schema["paths"]["/api/v1/submissions/{id}/"]
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("get", "/api/v1/submissions/"),
+        ("get", "/api/v1/biotools/"),
+        ("get", "/api/v1/categories/"),
+        ("post", "/api/v1/categories/"),
+        ("get", "/api/v1/service-centers/{id}/"),
+        ("delete", "/api/v1/pis/{id}/"),
+    ],
+)
+def test_admin_only_operations_list_only_the_admin_key(schema, method, path):
+    assert _security(schema, method, path) == [{"AdminKey": []}]
+
+
+@pytest.mark.parametrize("method", ["get", "patch"])
+def test_submission_detail_accepts_owner_or_admin_key(schema, method):
+    found = _security(schema, method, "/api/v1/submissions/{id}/")
+    assert {"SubmissionApiKey": []} in found and {"AdminKey": []} in found
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("post", "/api/v1/submissions/"),
+        ("get", "/api/v1/edam/"),
+        ("get", "/api/v1/edam/{id}/"),
+        ("get", "/api/v1/biotools/{id}/"),
+    ],
+)
+def test_public_operations_need_no_key(schema, method, path):
+    found = _security(schema, method, path)
+    assert found in (None, [], [{}]), found
+
+
+def test_create_schema_requires_data_protection_consent(schema):
+    component = schema["components"]["schemas"]["SubmissionCreate"]
+    assert "data_protection_consent" in component["required"]
+    patched = schema["components"]["schemas"]["PatchedSubmissionDetail"]
+    assert "data_protection_consent" not in patched.get("required", [])

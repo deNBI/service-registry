@@ -6,9 +6,9 @@ DRF ViewSets for the de.NBI Service Registration Platform REST API.
 Authentication strategy
 -----------------------
 - POST /submissions/           — public, no auth needed
-- GET  /submissions/           — admin ApiKey auth (list all)
-- GET  /submissions/{id}/      — ApiKey auth (owner sees own record)
-- PATCH /submissions/{id}/     — ApiKey auth (owner updates own record)
+- GET  /submissions/           : AdminKey auth (list all)
+- GET  /submissions/{id}/      : owner ApiKey or AdminKey
+- PATCH /submissions/{id}/     : owner ApiKey (write scope) or full AdminKey
 
 `get_authenticators` is called *during* request initialisation before
 `self.action` is set, so we inspect `self.request.method` and
@@ -19,7 +19,7 @@ import logging
 
 from django.db import transaction
 from django.utils.timezone import now
-from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -86,9 +86,9 @@ class SubmissionViewSet(
     | Method | URL | Auth | Description |
     |--------|-----|------|-------------|
     | POST | /api/v1/submissions/ | None | Register a new service |
-    | GET | /api/v1/submissions/ | Admin ApiKey | List all submissions |
-    | GET | /api/v1/submissions/{id}/ | ApiKey | Retrieve your submission |
-    | PATCH | /api/v1/submissions/{id}/ | ApiKey | Update your submission |
+    | GET | /api/v1/submissions/ | AdminKey | List all submissions |
+    | GET | /api/v1/submissions/{id}/ | ApiKey or AdminKey | Retrieve a submission |
+    | PATCH | /api/v1/submissions/{id}/ | ApiKey (write) or AdminKey (full) | Update a submission |
 
     **One-time API key:** A `POST` response includes a plaintext `api_key`.
     Store it immediately — it is shown exactly once and never stored.
@@ -98,6 +98,9 @@ class SubmissionViewSet(
     Authorization: ApiKey <your-key>
     ```
     """
+
+    # Full replacement (PUT) is not offered; PATCH covers updates.
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     # Accept JSON (default) and multipart/form-data (for logo file uploads)
     parser_classes = [JSONParser, MultiPartParser, FormParser]
@@ -130,7 +133,7 @@ class SubmissionViewSet(
         Called during request initialisation before self.action exists.
         Use method + URL kwargs to decide auth scheme.
         - POST (create) → no authentication required
-        - GET list      → admin ApiKey
+        - GET list      → AdminKey
         - GET/PATCH detail → ApiKey (owner) or ApiKey (admin)
         """
         http_method = (
@@ -201,7 +204,7 @@ class SubmissionViewSet(
         if isinstance(self.request.user, ServiceSubmission):
             return qs.filter(id=self.request.user.id)
 
-        # Admin ApiKey: support optional query-param filters
+        # AdminKey: support optional query-param filters
         params = self.request.query_params
 
         status_filter = params.get("status")
@@ -283,10 +286,12 @@ class SubmissionViewSet(
         return Response(output.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
-        summary="Retrieve your submission",
+        summary="Retrieve a submission",
         description=(
-            "Returns the full submission data for the submission linked to your API key.\n\n"
-            "Requires `Authorization: ApiKey <your-key>` header."
+            "Returns the full submission data.\n\n"
+            "Requires the submission's own key (`Authorization: ApiKey <your-key>`) "
+            "or an admin key (`Authorization: AdminKey <key>`). With a key for a "
+            "different submission the response is 404."
         ),
         responses={200: SubmissionDetailSerializer},
     )
@@ -296,11 +301,11 @@ class SubmissionViewSet(
     @extend_schema(
         summary="List all submissions",
         description=(
-            "Returns a paginated list of all service submissions.\n\n"
-            "Requires admin `Authorization: ApiKey <admin-key>` header.\n\n"
+            "Returns a paginated list of all service submissions, in every status.\n\n"
+            "Requires an admin key: `Authorization: AdminKey <key>`.\n\n"
             "**Filters:**\n"
-            "- `?status=submitted|under_review|approved|rejected|deprecated`\n"
-            "- `?service_center=<short_name>`\n"
+            "- `?status=draft|submitted|under_review|approved|rejected|deprecated`\n"
+            "- `?service_center=<short_name>` (case-insensitive, partial match)\n"
             "- `?year_established=<year>`\n"
             "- `?register_as_elixir=true|false`\n"
             "- `?primary_maturity_tag=mature|emerging|legacy`\n"
@@ -310,7 +315,9 @@ class SubmissionViewSet(
         parameters=[
             OpenApiParameter("status", str, description="Filter by status"),
             OpenApiParameter(
-                "service_center", str, description="Filter by service centre short name"
+                "service_center",
+                str,
+                description="Filter by service centre short name (case-insensitive, partial match)",
             ),
             OpenApiParameter(
                 "year_established", int, description="Filter by year established"
@@ -333,15 +340,18 @@ class SubmissionViewSet(
             ),
         ],
         responses={200: SubmissionListSerializer(many=True)},
+        auth=[{"AdminKey": []}],
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
     @extend_schema(
-        summary="Update your submission (partial)",
+        summary="Update a submission (partial)",
         description=(
             "Partial update — include only the fields you want to change.\n\n"
-            "Requires `Authorization: ApiKey <your-key>` header.\n\n"
+            "Requires the submission's own key with write scope "
+            "(`Authorization: ApiKey <your-key>`) or a full-scope admin key "
+            "(`Authorization: AdminKey <key>`).\n\n"
             "`service_name` is immutable after creation: it is read-only on "
             "update, so a PATCH that sends a different name still returns `200` "
             "with the original name kept, all other changes applied, and a "
@@ -661,6 +671,18 @@ class PrincipalInvestigatorViewSet(SoftDeleteMixin, viewsets.ModelViewSet):
 
 
 @extend_schema(tags=["EDAM Ontology"])
+@extend_schema_view(
+    retrieve=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "id",
+                str,
+                OpenApiParameter.PATH,
+                description="EDAM accession, for example `topic_0121`. The numeric id is also accepted.",
+            )
+        ]
+    )
+)
 class EdamTermViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet
 ):
@@ -668,7 +690,7 @@ class EdamTermViewSet(
     EDAM ontology terms — public, no authentication required.
 
     **Filters:**
-    - `?branch=topic|operation|data|format`
+    - `?branch=topic|operation|data|format|identifier`
     - `?q=<search term>` — searches label, definition, and synonyms
     """
 
@@ -720,6 +742,20 @@ class EdamTermViewSet(
 
 
 @extend_schema(tags=["bio.tools Integration"])
+@extend_schema_view(
+    list=extend_schema(auth=[{"AdminKey": []}]),
+    retrieve=extend_schema(
+        auth=[],
+        parameters=[
+            OpenApiParameter(
+                "id",
+                str,
+                OpenApiParameter.PATH,
+                description="bio.tools ID of the tool, for example `blast`.",
+            )
+        ],
+    ),
+)
 class BioToolsRecordViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,

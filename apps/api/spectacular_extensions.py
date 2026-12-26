@@ -52,3 +52,19 @@ class SubmissionAPIKeyAuthenticationExtension(OpenApiAuthenticationExtension):
                 "Enter the value as:\n```\nApiKey <your-key>\n```"
             ),
         }
+
+
+def mark_create_consent_required(result, generator, request, public):
+    """Mark ``data_protection_consent`` as required in the create schema.
+
+    The create serializer rejects a registration without consent in its
+    ``validate()`` (so that all validation errors are reported together), which
+    drf-spectacular cannot see. The field is write-only, so in OpenAPI terms
+    "required" applies to requests only.
+    """
+    component = result.get("components", {}).get("schemas", {}).get("SubmissionCreate")
+    if component and "data_protection_consent" in component.get("properties", {}):
+        required = component.setdefault("required", [])
+        if "data_protection_consent" not in required:
+            required.append("data_protection_consent")
+    return result
