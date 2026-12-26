@@ -109,6 +109,200 @@ class PrincipalInvestigatorAdminSerializer(serializers.ModelSerializer):
 
 
 # ---------------------------------------------------------------------------
+# EDAM serializers
+# ---------------------------------------------------------------------------
+
+
+class EdamTermSerializer(serializers.ModelSerializer):
+    """
+    Compact EDAM term representation for embedding in submission responses.
+    Full EDAM detail is available at GET /api/v1/edam/{accession}/.
+    """
+
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EdamTerm
+        fields = [
+            "uri",  # canonical, globally unique (use this in machine consumers)
+            "accession",  # short form, e.g. topic_0091
+            "branch",  # topic | operation | data | format | identifier
+            "label",  # human-readable name
+            "url",  # EDAM ontology page
+        ]
+
+    def get_url(self, obj) -> str:
+        return obj.url
+
+
+class EdamTermDetailSerializer(EdamTermSerializer):
+    """Full EDAM term including definition, synonyms, parent."""
+
+    parent = EdamTermSerializer(read_only=True)
+
+    class Meta(EdamTermSerializer.Meta):
+        fields = EdamTermSerializer.Meta.fields + [
+            "definition",
+            "synonyms",
+            "parent",
+            "edam_version",
+        ]
+
+
+# ---------------------------------------------------------------------------
+# bio.tools serializers
+# ---------------------------------------------------------------------------
+
+
+class BioToolsFunctionSerializer(serializers.ModelSerializer):
+    """
+    One functional annotation block from bio.tools.
+    operations/inputs/outputs are structured JSON — EDAM URIs are included
+    so machine consumers can resolve them against the EDAM endpoint.
+    """
+
+    class Meta:
+        model = BioToolsFunction
+        fields = ["position", "operations", "inputs", "outputs", "cmd", "note"]
+
+
+class BioToolsRecordSerializer(serializers.ModelSerializer):
+    """
+    Full bio.tools record — returned nested inside submission detail responses
+    AND available standalone at GET /api/v1/biotools/{biotoolsID}/.
+    """
+
+    functions = BioToolsFunctionSerializer(many=True, read_only=True)
+    biotools_url = serializers.SerializerMethodField()
+    edam_topics_resolved = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BioToolsRecord
+        fields = [
+            # Identifiers
+            "id",
+            "biotools_id",
+            "biotools_url",
+            # Core metadata (from bio.tools)
+            "name",
+            "description",
+            "homepage",
+            "version",
+            "license",
+            "maturity",
+            "cost",
+            "tool_type",
+            "operating_system",
+            # EDAM — raw URIs for machine consumers + resolved objects
+            "edam_topic_uris",
+            "edam_topics_resolved",
+            # Structured functional annotation
+            "functions",
+            # Publications, docs, links
+            "publications",
+            "documentation",
+            "download",
+            "links",
+            # Sync metadata
+            "last_synced_at",
+            "sync_error",
+        ]
+
+    def get_biotools_url(self, obj) -> str:
+        return obj.biotools_url
+
+    def get_edam_topics_resolved(self, obj) -> list:
+        """
+        Resolve raw bio.tools EDAM topic URIs against our local EdamTerm table.
+        Returns EdamTermSerializer-shaped objects for any URI we have locally.
+        URIs not in our database (e.g. from a newer EDAM release) are returned
+        as {uri, accession: null, label: null} stubs.
+        """
+        from apps.edam.models import EdamTerm
+        from urllib.parse import urlparse
+
+        uris = obj.edam_topic_uris
+        if not uris:
+            return []
+
+        # Single query for all URIs — avoids one query per URI in a loop
+        terms_by_uri = {t.uri: t for t in EdamTerm.objects.filter(uri__in=uris)}
+
+        resolved = []
+        for uri in uris:
+            term = terms_by_uri.get(uri)
+            if term:
+                resolved.append(EdamTermSerializer(term).data)
+            else:
+                # URI exists in bio.tools but not yet in our local EDAM snapshot
+                path = urlparse(uri).path
+                accession = path.split("/")[-1] if "/" in path else ""
+                resolved.append(
+                    {
+                        "uri": uri,
+                        "accession": accession,
+                        "branch": None,
+                        "label": None,
+                        "url": uri,
+                    }
+                )
+        return resolved
+
+
+class BioToolsRecordSummarySerializer(serializers.ModelSerializer):
+    """
+    Compact bio.tools summary for embedding inside list responses.
+
+    Includes all lightweight scalar fields from the full BioToolsRecordSerializer.
+    Omits the heavy nested collections (functions, publications, documentation,
+    download, links, edam_topics_resolved) to keep list payloads small — these
+    are replaced by counts. Used by SubmissionListSerializer; the full
+    BioToolsRecordSerializer is used for detail responses and the standalone
+    /api/v1/biotools/{id}/ endpoint.
+    """
+
+    biotools_url = serializers.SerializerMethodField()
+    edam_topic_count = serializers.SerializerMethodField()
+    function_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BioToolsRecord
+        fields = [
+            # Identifiers
+            "id",
+            "biotools_id",
+            "biotools_url",
+            # Core metadata (lightweight scalars)
+            "name",
+            "description",
+            "homepage",
+            "version",
+            "license",
+            "maturity",
+            "cost",
+            "tool_type",
+            "operating_system",
+            # EDAM — raw URIs + count (resolved objects omitted; use detail for those)
+            "edam_topic_uris",
+            "edam_topic_count",
+            # Function count only (full function list omitted; use detail for that)
+            "function_count",
+            # Sync metadata
+            "last_synced_at",
+            "sync_error",
+        ]
+
+    def get_biotools_url(self, obj) -> str:
+        return obj.biotools_url
+
+    def get_edam_topic_count(self, obj) -> int:
+        return len(obj.edam_topic_uris)
+
+    def get_function_count(self, obj) -> int:
+        return len(obj.functions.all())
+
+
+# ---------------------------------------------------------------------------
 # Submission serializers
 # ---------------------------------------------------------------------------
 
@@ -574,197 +768,3 @@ class SubmissionUpdateResponseSerializer(SubmissionDetailSerializer):
 
     class Meta(SubmissionDetailSerializer.Meta):
         fields = SubmissionDetailSerializer.Meta.fields + ["warnings"]
-
-
-# ---------------------------------------------------------------------------
-# EDAM serializers
-# ---------------------------------------------------------------------------
-
-
-class EdamTermSerializer(serializers.ModelSerializer):
-    """
-    Compact EDAM term representation for embedding in submission responses.
-    Full EDAM detail is available at GET /api/v1/edam/{accession}/.
-    """
-
-    url = serializers.SerializerMethodField()
-
-    class Meta:
-        model = EdamTerm
-        fields = [
-            "uri",  # canonical, globally unique (use this in machine consumers)
-            "accession",  # short form, e.g. topic_0091
-            "branch",  # topic | operation | data | format | identifier
-            "label",  # human-readable name
-            "url",  # EDAM ontology page
-        ]
-
-    def get_url(self, obj) -> str:
-        return obj.url
-
-
-class EdamTermDetailSerializer(EdamTermSerializer):
-    """Full EDAM term including definition, synonyms, parent."""
-
-    parent = EdamTermSerializer(read_only=True)
-
-    class Meta(EdamTermSerializer.Meta):
-        fields = EdamTermSerializer.Meta.fields + [
-            "definition",
-            "synonyms",
-            "parent",
-            "edam_version",
-        ]
-
-
-# ---------------------------------------------------------------------------
-# bio.tools serializers
-# ---------------------------------------------------------------------------
-
-
-class BioToolsFunctionSerializer(serializers.ModelSerializer):
-    """
-    One functional annotation block from bio.tools.
-    operations/inputs/outputs are structured JSON — EDAM URIs are included
-    so machine consumers can resolve them against the EDAM endpoint.
-    """
-
-    class Meta:
-        model = BioToolsFunction
-        fields = ["position", "operations", "inputs", "outputs", "cmd", "note"]
-
-
-class BioToolsRecordSerializer(serializers.ModelSerializer):
-    """
-    Full bio.tools record — returned nested inside submission detail responses
-    AND available standalone at GET /api/v1/biotools/{biotoolsID}/.
-    """
-
-    functions = BioToolsFunctionSerializer(many=True, read_only=True)
-    biotools_url = serializers.SerializerMethodField()
-    edam_topics_resolved = serializers.SerializerMethodField()
-
-    class Meta:
-        model = BioToolsRecord
-        fields = [
-            # Identifiers
-            "id",
-            "biotools_id",
-            "biotools_url",
-            # Core metadata (from bio.tools)
-            "name",
-            "description",
-            "homepage",
-            "version",
-            "license",
-            "maturity",
-            "cost",
-            "tool_type",
-            "operating_system",
-            # EDAM — raw URIs for machine consumers + resolved objects
-            "edam_topic_uris",
-            "edam_topics_resolved",
-            # Structured functional annotation
-            "functions",
-            # Publications, docs, links
-            "publications",
-            "documentation",
-            "download",
-            "links",
-            # Sync metadata
-            "last_synced_at",
-            "sync_error",
-        ]
-
-    def get_biotools_url(self, obj) -> str:
-        return obj.biotools_url
-
-    def get_edam_topics_resolved(self, obj) -> list:
-        """
-        Resolve raw bio.tools EDAM topic URIs against our local EdamTerm table.
-        Returns EdamTermSerializer-shaped objects for any URI we have locally.
-        URIs not in our database (e.g. from a newer EDAM release) are returned
-        as {uri, accession: null, label: null} stubs.
-        """
-        from apps.edam.models import EdamTerm
-        from urllib.parse import urlparse
-
-        uris = obj.edam_topic_uris
-        if not uris:
-            return []
-
-        # Single query for all URIs — avoids one query per URI in a loop
-        terms_by_uri = {t.uri: t for t in EdamTerm.objects.filter(uri__in=uris)}
-
-        resolved = []
-        for uri in uris:
-            term = terms_by_uri.get(uri)
-            if term:
-                resolved.append(EdamTermSerializer(term).data)
-            else:
-                # URI exists in bio.tools but not yet in our local EDAM snapshot
-                path = urlparse(uri).path
-                accession = path.split("/")[-1] if "/" in path else ""
-                resolved.append(
-                    {
-                        "uri": uri,
-                        "accession": accession,
-                        "branch": None,
-                        "label": None,
-                        "url": uri,
-                    }
-                )
-        return resolved
-
-
-class BioToolsRecordSummarySerializer(serializers.ModelSerializer):
-    """
-    Compact bio.tools summary for embedding inside list responses.
-
-    Includes all lightweight scalar fields from the full BioToolsRecordSerializer.
-    Omits the heavy nested collections (functions, publications, documentation,
-    download, links, edam_topics_resolved) to keep list payloads small — these
-    are replaced by counts. Used by SubmissionListSerializer; the full
-    BioToolsRecordSerializer is used for detail responses and the standalone
-    /api/v1/biotools/{id}/ endpoint.
-    """
-
-    biotools_url = serializers.SerializerMethodField()
-    edam_topic_count = serializers.SerializerMethodField()
-    function_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = BioToolsRecord
-        fields = [
-            # Identifiers
-            "id",
-            "biotools_id",
-            "biotools_url",
-            # Core metadata (lightweight scalars)
-            "name",
-            "description",
-            "homepage",
-            "version",
-            "license",
-            "maturity",
-            "cost",
-            "tool_type",
-            "operating_system",
-            # EDAM — raw URIs + count (resolved objects omitted; use detail for those)
-            "edam_topic_uris",
-            "edam_topic_count",
-            # Function count only (full function list omitted; use detail for that)
-            "function_count",
-            # Sync metadata
-            "last_synced_at",
-            "sync_error",
-        ]
-
-    def get_biotools_url(self, obj) -> str:
-        return obj.biotools_url
-
-    def get_edam_topic_count(self, obj) -> int:
-        return len(obj.edam_topic_uris)
-
-    def get_function_count(self, obj) -> int:
-        return len(obj.functions.all())
