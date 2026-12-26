@@ -35,6 +35,6 @@ Pillow==13.0.0        # JPEG/PNG re-encoding and EXIF stripping
 tinycss2==1.5.1       # CSS tokenizer (CSS Syntax spec) for styles in SVG logos
 
 # Utilities
-python-json-logger==4.0.0     # Structured JSON logging
+python-json-logger==4.2.0     # Structured JSON logging
 django-extensions==4.1        # Shell plus, show_urls, etc.
 whitenoise==6.12.0            # Static file serving in production
