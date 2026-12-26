@@ -462,7 +462,7 @@ SPECTACULAR_SETTINGS = {
         "displayRequestDuration": True,
     },
     # Vendor swagger-ui and redoc locally — no CDN requests (GDPR).
-    # swagger-ui-dist 5.18.2, redoc 2.2.0 — vendored in static/swagger-ui/ and static/redoc/
+    # swagger-ui-dist 5.36.0, redoc 2.5.4 — vendored in static/swagger-ui/ and static/redoc/
     "SWAGGER_UI_DIST": "/static/swagger-ui",
     "SWAGGER_UI_FAVICON_HREF": "/static/swagger-ui/favicon-32x32.png",
     "REDOC_DIST": "/static/redoc",
@@ -570,7 +570,7 @@ LOGGING = {
     },
     "formatters": {
         "json": {
-            "()": "pythonjsonlogger.jsonlogger.JsonFormatter",
+            "()": "pythonjsonlogger.json.JsonFormatter",
             "format": "%(asctime)s %(levelname)s %(name)s %(message)s %(request_id)s",
         },
         "verbose": {"format": "{levelname} {asctime} {module} {message}", "style": "{"},
@@ -611,12 +611,12 @@ LOGGING = {
 _sentry_dsn = env("SENTRY_DSN", "")
 if _sentry_dsn:
     import sentry_sdk
-    from sentry_sdk.integrations.django import DjangoIntegration
-    from sentry_sdk.integrations.celery import CeleryIntegration
+
+    from config.sentry import build_sentry_options
 
     sentry_sdk.init(
-        dsn=_sentry_dsn,
-        integrations=[DjangoIntegration(), CeleryIntegration()],
-        traces_sample_rate=float(env("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
-        send_default_pii=False,
+        **build_sentry_options(
+            dsn=_sentry_dsn,
+            traces_sample_rate=float(env("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
+        )
     )

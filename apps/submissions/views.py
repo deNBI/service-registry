@@ -65,7 +65,7 @@ def _verify_altcha(request: HttpRequest) -> bool:
     Verify the ALTCHA proof-of-work payload submitted with the form.
 
     The widget writes a Base64-encoded JSON string into a hidden field named
-    ``altcha``.  This function decodes it and calls ``altcha.verify_solution``
+    ``altcha``.  This function decodes it and calls ``altcha.verify_solution_v1``
     with expiry checking enabled.
 
     Returns True (bypassed) when ``ALTCHA_HMAC_KEY`` is not configured — this
@@ -75,7 +75,8 @@ def _verify_altcha(request: HttpRequest) -> bool:
     if not hmac_key:
         return True  # ALTCHA disabled — no key configured
 
-    from altcha import verify_solution
+    # The bundled widget speaks the v1 ALTCHA protocol, so verify with the v1 API.
+    from altcha import verify_solution_v1
 
     payload_b64 = request.POST.get("altcha", "")
     if not payload_b64:
@@ -84,7 +85,7 @@ def _verify_altcha(request: HttpRequest) -> bool:
         payload = json.loads(base64.b64decode(payload_b64))
     except (ValueError, TypeError):
         return False
-    ok, _ = verify_solution(payload, hmac_key, check_expires=True)
+    ok, _ = verify_solution_v1(payload, hmac_key, check_expires=True)
     return ok
 
 
@@ -110,15 +111,17 @@ class AltchaChallengeView(View):
         if not settings.ALTCHA_HMAC_KEY:
             return JsonResponse({"detail": "ALTCHA not configured"}, status=503)
 
-        from altcha import ChallengeOptions, create_challenge
+        # v1 challenge: the bundled widget expects algorithm, challenge, maxNumber,
+        # salt and signature.
+        from altcha import ChallengeOptionsV1, create_challenge_v1
 
-        options = ChallengeOptions(
+        options = ChallengeOptionsV1(
             hmac_key=settings.ALTCHA_HMAC_KEY,
             max_number=100_000,
             expires=datetime.datetime.now(datetime.timezone.utc)
             + datetime.timedelta(minutes=10),
         )
-        challenge = create_challenge(options)
+        challenge = create_challenge_v1(options)
         response = JsonResponse(challenge.to_dict())
         response["Cache-Control"] = "no-store, no-cache, must-revalidate"
         return response

@@ -99,4 +99,5 @@ CMD ["gunicorn", "config.wsgi:application", \
     "--worker-class", "sync", \
     "--timeout", "60", \
     "--access-logfile", "-", \
-    "--error-logfile", "-"]
+    "--error-logfile", "-", \
+    "--no-control-socket"]

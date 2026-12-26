@@ -90,8 +90,10 @@ class ServiceSubmissionFactory(DjangoModelFactory):
     # Section B
     service_name = factory.Sequence(lambda n: f"Test Service {n}")
     service_description = factory.LazyFunction(
-        lambda: "This is a detailed test service description that exceeds the minimum length requirement. "
-        * 2
+        lambda: (
+            "This is a detailed test service description that exceeds the minimum length requirement. "
+            * 2
+        )
     )
     year_established = 2020
     is_toolbox = False

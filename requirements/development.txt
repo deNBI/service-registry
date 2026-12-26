@@ -2,23 +2,23 @@
 
 # Testing
 pytest==9.2.0
-pytest-django==4.9.0
-pytest-cov==6.0.0
-factory-boy==3.3.1            # Test fixtures / model factories
+pytest-django==4.14.0
+pytest-cov==7.1.0
+factory-boy==3.3.3            # Test fixtures / model factories
 
 # Code quality
-ruff==0.9.1                   # Linter + formatter
-mypy==1.14.1
-django-stubs==5.1.1
-pip-audit==2.9.0              # Dependency vulnerability scanner
-vulture==2.14                 # Dead code detection
-bandit==1.8.3                 # Security linting (SAST)
+ruff==0.17.8                  # Linter + formatter
+mypy==2.5.0
+django-stubs==6.1.4
+pip-audit==2.10.1             # Dependency vulnerability scanner
+vulture==2.16                 # Dead code detection
+bandit==1.9.4                 # Security linting (SAST)
 
 # Documentation
 mkdocs==1.6.1
-mkdocs-material==9.8.2        # Material theme (readthedocs-style)
-pymdown-extensions==13.1.2    # Markdown extensions used by mkdocs-material
+mkdocs-material==9.8.3        # Material theme (readthedocs-style)
+pymdown-extensions==14.0.1    # Markdown extensions used by mkdocs-material
 
 # Development utilities
-ipython==8.31.0
+ipython==9.19.1
 Werkzeug==3.1.9               # For runserver_plus with SSL

@@ -1274,6 +1274,36 @@ class TestOpenAPIEndpoints:
         resp = api_client.get("/api/redoc/")
         assert resp.status_code == 200
 
+    def test_swagger_ui_loads_vendored_assets_only(self, api_client):
+        html = api_client.get("/api/docs/").content.decode()
+        for asset in (
+            "/static/swagger-ui/swagger-ui.css",
+            "/static/swagger-ui/swagger-ui-bundle.js",
+            "/static/swagger-ui/swagger-ui-standalone-preset.js",
+            "/static/swagger-ui/favicon-32x32.png",
+        ):
+            assert asset in html
+        assert "jsdelivr" not in html
+        assert "unpkg" not in html
+
+    def test_redoc_loads_vendored_bundle_only(self, api_client):
+        html = api_client.get("/api/redoc/").content.decode()
+        assert "/static/redoc/bundles/redoc.standalone.js" in html
+        assert "jsdelivr" not in html
+        assert "fonts.googleapis.com" not in html
+
+    def test_vendored_doc_assets_exist(self):
+        from django.contrib.staticfiles import finders
+
+        for path in (
+            "swagger-ui/swagger-ui.css",
+            "swagger-ui/swagger-ui-bundle.js",
+            "swagger-ui/swagger-ui-standalone-preset.js",
+            "swagger-ui/favicon-32x32.png",
+            "redoc/bundles/redoc.standalone.js",
+        ):
+            assert finders.find(path), path
+
     def test_schema_mentions_apikey_auth(self, api_client):
         resp = api_client.get("/api/schema/")
         assert b"ApiKey" in resp.content or b"apiKey" in resp.content
