@@ -474,6 +474,7 @@ SPECTACULAR_SETTINGS = {
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
         "apps.api.spectacular_extensions.mark_create_consent_required",
+        "apps.api.spectacular_extensions.publish_optional_strings_as_any_of",
     ],
 }
 
