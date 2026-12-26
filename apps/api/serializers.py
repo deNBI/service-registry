@@ -17,7 +17,7 @@ Security notes:
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils.html import conditional_escape
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
 from apps.biotools.models import BioToolsFunction, BioToolsRecord
@@ -27,6 +27,7 @@ from apps.registry.models import PrincipalInvestigator, ServiceCategory, Service
 from apps.submissions.models import (
     DESCRIPTION_MAX_LENGTH,
     DESCRIPTION_MIN_LENGTH,
+    SECONDARY_MATURITY_TAG_CHOICES,
     ServiceSubmission,
 )
 from apps.submissions.markdown_render import render_submission_description
@@ -113,6 +114,49 @@ class PrincipalInvestigatorAdminSerializer(serializers.ModelSerializer):
 # ---------------------------------------------------------------------------
 
 
+# Response shapes for JSON columns. These describe stored data in the API
+# schema only; the JSON is returned as stored.
+
+
+class EdamRefSerializer(serializers.Serializer):
+    uri = serializers.CharField()
+    term = serializers.CharField()
+
+
+class BioToolsDataSerializer(serializers.Serializer):
+    data = EdamRefSerializer()
+    formats = EdamRefSerializer(many=True)
+
+
+class BioToolsPublicationSerializer(serializers.Serializer):
+    pmid = serializers.CharField()
+    doi = serializers.CharField()
+    pmcid = serializers.CharField()
+    type = serializers.CharField()
+    note = serializers.CharField()
+
+
+class BioToolsLinkSerializer(serializers.Serializer):
+    url = serializers.CharField()
+    type = serializers.CharField()
+
+
+class BioToolsDownloadSerializer(BioToolsLinkSerializer):
+    version = serializers.CharField()
+
+
+def _json_field(shape, **kwargs):
+    """A read-only JSON field whose schema is ``shape``."""
+    field_class = extend_schema_field(shape)(
+        type("TypedJSONField", (serializers.JSONField,), {})
+    )
+    return field_class(read_only=True, **kwargs)
+
+
+def _string_list(**kwargs):
+    return _json_field(serializers.ListField(child=serializers.CharField()), **kwargs)
+
+
 class EdamTermSerializer(serializers.ModelSerializer):
     """
     Compact EDAM term representation for embedding in submission responses.
@@ -138,7 +182,8 @@ class EdamTermSerializer(serializers.ModelSerializer):
 class EdamTermDetailSerializer(EdamTermSerializer):
     """Full EDAM term including definition, synonyms, parent."""
 
-    parent = EdamTermSerializer(read_only=True)
+    parent = EdamTermSerializer(read_only=True, allow_null=True)
+    synonyms = _string_list()
 
     class Meta(EdamTermSerializer.Meta):
         fields = EdamTermSerializer.Meta.fields + [
@@ -161,9 +206,24 @@ class BioToolsFunctionSerializer(serializers.ModelSerializer):
     so machine consumers can resolve them against the EDAM endpoint.
     """
 
+    operations = _json_field(EdamRefSerializer(many=True))
+    inputs = _json_field(BioToolsDataSerializer(many=True))
+    outputs = _json_field(BioToolsDataSerializer(many=True))
+
     class Meta:
         model = BioToolsFunction
         fields = ["position", "operations", "inputs", "outputs", "cmd", "note"]
+
+
+class ResolvedEdamTermSerializer(serializers.Serializer):
+    """An EDAM term, or a stub with null branch and label for a URI that is
+    not in the local EDAM snapshot."""
+
+    uri = serializers.CharField()
+    accession = serializers.CharField()
+    branch = serializers.CharField(allow_null=True)
+    label = serializers.CharField(allow_null=True)
+    url = serializers.CharField()
 
 
 class BioToolsRecordSerializer(serializers.ModelSerializer):
@@ -175,6 +235,13 @@ class BioToolsRecordSerializer(serializers.ModelSerializer):
     functions = BioToolsFunctionSerializer(many=True, read_only=True)
     biotools_url = serializers.SerializerMethodField()
     edam_topics_resolved = serializers.SerializerMethodField()
+    tool_type = _string_list()
+    operating_system = _string_list()
+    edam_topic_uris = _string_list()
+    publications = _json_field(BioToolsPublicationSerializer(many=True))
+    documentation = _json_field(BioToolsLinkSerializer(many=True))
+    download = _json_field(BioToolsDownloadSerializer(many=True))
+    links = _json_field(BioToolsLinkSerializer(many=True))
 
     class Meta:
         model = BioToolsRecord
@@ -211,12 +278,14 @@ class BioToolsRecordSerializer(serializers.ModelSerializer):
     def get_biotools_url(self, obj) -> str:
         return obj.biotools_url
 
+    @extend_schema_field(ResolvedEdamTermSerializer(many=True))
     def get_edam_topics_resolved(self, obj) -> list:
         """
         Resolve raw bio.tools EDAM topic URIs against our local EdamTerm table.
         Returns EdamTermSerializer-shaped objects for any URI we have locally.
         URIs not in our database (e.g. from a newer EDAM release) are returned
-        as {uri, accession: null, label: null} stubs.
+        as stubs: {uri, accession (taken from the URI), branch: null,
+        label: null, url: uri}.
         """
         from apps.edam.models import EdamTerm
         from urllib.parse import urlparse
@@ -264,6 +333,9 @@ class BioToolsRecordSummarySerializer(serializers.ModelSerializer):
     biotools_url = serializers.SerializerMethodField()
     edam_topic_count = serializers.SerializerMethodField()
     function_count = serializers.SerializerMethodField()
+    tool_type = _string_list()
+    operating_system = _string_list()
+    edam_topic_uris = _string_list()
 
     class Meta:
         model = BioToolsRecord
@@ -305,6 +377,19 @@ class BioToolsRecordSummarySerializer(serializers.ModelSerializer):
 # ---------------------------------------------------------------------------
 # Submission serializers
 # ---------------------------------------------------------------------------
+
+
+_SUBMISSION_LINKS = inline_serializer(
+    name="SubmissionLinks",
+    fields={
+        "self": serializers.URLField(),
+        "schema": serializers.URLField(),
+        "docs": serializers.URLField(),
+        "biotoolsrecord": serializers.URLField(
+            required=False, help_text="Present when a bio.tools record is linked."
+        ),
+    },
+)
 
 
 class SubmissionDetailSerializer(serializers.ModelSerializer):
@@ -361,6 +446,12 @@ class SubmissionDetailSerializer(serializers.ModelSerializer):
         write_only=True,
     )
     logo_url = serializers.SerializerMethodField()
+    secondary_maturity_tags = _json_field(
+        serializers.ListField(
+            child=serializers.ChoiceField(choices=SECONDARY_MATURITY_TAG_CHOICES),
+        ),
+        allow_null=True,
+    )
 
     licenses = serializers.SlugRelatedField(
         many=True,
@@ -499,6 +590,7 @@ class SubmissionDetailSerializer(serializers.ModelSerializer):
 
         return validate_and_process_logo(value)
 
+    @extend_schema_field(EdamTermSerializer(many=True))
     def get_edam_topics(self, obj) -> list:
         from apps.api.serializers import (
             EdamTermSerializer,
@@ -506,11 +598,13 @@ class SubmissionDetailSerializer(serializers.ModelSerializer):
 
         return EdamTermSerializer(obj.edam_topics.all(), many=True).data
 
+    @extend_schema_field(EdamTermSerializer(many=True))
     def get_edam_operations(self, obj) -> list:
         from apps.api.serializers import EdamTermSerializer
 
         return EdamTermSerializer(obj.edam_operations.all(), many=True).data
 
+    @extend_schema_field(BioToolsRecordSerializer(allow_null=True))
     def get_biotoolsrecord(self, obj) -> dict | None:
         """
         Embed the full bio.tools record — includes all synced metadata,
@@ -540,6 +634,7 @@ class SubmissionDetailSerializer(serializers.ModelSerializer):
         # plain str, escaped exactly once.
         return str(conditional_escape(render_submission_description(obj)))
 
+    @extend_schema_field(_SUBMISSION_LINKS)
     def get_links(self, obj) -> dict:
         request = self.context.get("request")
         base = request.build_absolute_uri("/") if request else ""
@@ -713,6 +808,7 @@ class SubmissionListSerializer(SubmissionDetailSerializer):
             if f != "service_description_html"
         ]
 
+    @extend_schema_field(BioToolsRecordSummarySerializer(allow_null=True))
     def get_biotoolsrecord(self, obj) -> dict | None:
         try:
             record = obj.biotoolsrecord
