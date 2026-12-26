@@ -19,8 +19,8 @@ redis==7.3.0                  # Redis client (Celery broker)
 django-celery-results==2.6.0  # Store Celery results in Django DB
 
 # Security
-django-axes==8.3.1            # Brute-force protection on admin login
-django-ipware==7.0.1          # IP address resolution for django-axes (required by axes 8.x)
+django-axes==9.1.1            # Brute-force protection on admin login
+django-ipware==9.0.1          # IP address resolution for django-axes (required by axes 9.x)
 django-csp==4.0               # Content Security Policy headers
 django-ratelimit==4.1.0       # Per-view rate limiting
 django-cors-headers==4.9.0    # CORS header management
