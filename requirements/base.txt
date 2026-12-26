@@ -11,7 +11,7 @@ psycopg[binary]==3.3.11      # PostgreSQL adapter (psycopg3)
 
 # REST API
 djangorestframework==3.18.3
-drf-spectacular==0.29.0       # OpenAPI 3.1 schema + Swagger UI + ReDoc
+drf-spectacular==0.30.0       # OpenAPI 3.1 schema + Swagger UI + ReDoc
 
 # Task queue
 celery==5.7.0
