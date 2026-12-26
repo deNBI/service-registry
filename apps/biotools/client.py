@@ -191,6 +191,11 @@ class BioToolsClient:
                 return v
             return [v] if v else []
 
+        def _types(v: Any) -> str:
+            # bio.tools sends publication, documentation and link types as
+            # lists of strings and download types as a single string.
+            return ", ".join(_str(t) for t in _list(v) if _str(t))
+
         # Topics: [{uri, term}]
         edam_topics = [
             {"uri": t.get("uri", ""), "term": t.get("term", "")}
@@ -250,7 +255,7 @@ class BioToolsClient:
                 "pmid": _str(pub.get("pmid")),
                 "doi": _str(pub.get("doi")),
                 "pmcid": _str(pub.get("pmcid")),
-                "type": _str(pub.get("type")),
+                "type": _types(pub.get("type")),
                 "note": _str(pub.get("note")),
             }
             for pub in _list(raw.get("publication"))
@@ -258,7 +263,7 @@ class BioToolsClient:
 
         # Documentation
         documentation = [
-            {"url": _str(doc.get("url")), "type": _str(doc.get("type"))}
+            {"url": _str(doc.get("url")), "type": _types(doc.get("type"))}
             for doc in _list(raw.get("documentation"))
             if doc.get("url")
         ]
@@ -267,7 +272,7 @@ class BioToolsClient:
         download = [
             {
                 "url": _str(d.get("url")),
-                "type": _str(d.get("type")),
+                "type": _types(d.get("type")),
                 "version": _str(d.get("version")),
             }
             for d in _list(raw.get("download"))
@@ -276,7 +281,7 @@ class BioToolsClient:
 
         # Links
         links = [
-            {"url": _str(lnk.get("url")), "type": _str(lnk.get("type"))}
+            {"url": _str(lnk.get("url")), "type": _types(lnk.get("type"))}
             for lnk in _list(raw.get("link"))
             if lnk.get("url")
         ]
