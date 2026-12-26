@@ -14,7 +14,7 @@ This is the single inventory of static files; the [Architecture](../architecture
 
 | Asset           | Version | Location                                                                           | Used by                                                                                  |
 | --------------- | ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Bootstrap       | 5.3.3   | `static/css/bootstrap.min.css`, `static/js/bootstrap.bundle.min.js`                | All pages                                                                                |
+| Bootstrap       | 5.3.9   | `static/css/bootstrap.min.css`, `static/js/bootstrap.bundle.min.js`                | All pages                                                                                |
 | HTMX            | 1.9.12  | `static/js/htmx.min.js`                                                            | All public pages (loaded in `base.html`): bio.tools prefill, inline field validation, catalogue; admin submission list |
 | Tom-Select      | 2.3.1   | `static/css/tom-select.bootstrap5.min.css`, `static/js/tom-select.complete.min.js` | Affiliation combobox (`submitter_affiliation`, `host_institute`)                         |
 | ALTCHA          | 2.3.0   | `static/js/altcha.min.js`                                                          | Registration and edit forms (CAPTCHA widget)                                             |
@@ -42,7 +42,7 @@ WhiteNoise serves all of these through Gunicorn; `collectstatic` runs when the i
 === "Bootstrap"
 
     ```bash
-    VERSION=5.3.4
+    VERSION=5.3.9
     BASE=https://cdn.jsdelivr.net/npm/bootstrap@${VERSION}/dist
     curl -sSfL ${BASE}/css/bootstrap.min.css -o static/css/bootstrap.min.css
     curl -sSfL ${BASE}/js/bootstrap.bundle.min.js -o static/js/bootstrap.bundle.min.js
@@ -94,6 +94,10 @@ WhiteNoise serves all of these through Gunicorn; `collectstatic` runs when the i
 
     The version comment at the top of the downloaded file confirms which release was
     fetched.  Update the version entry in the inventory table above when upgrading.
+
+The Bootstrap and Tom-Select files end with a `sourceMappingURL` comment that points to a `.map`
+file we do not vendor. Delete that last line after downloading so browsers do not request a
+missing map.
 
 ## Can I use an external URL instead of vendoring?
 
