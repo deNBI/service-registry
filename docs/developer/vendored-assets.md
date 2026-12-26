@@ -16,7 +16,7 @@ This is the single inventory of static files; the [Architecture](../architecture
 | --------------- | ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Bootstrap       | 5.3.9   | `static/css/bootstrap.min.css`, `static/js/bootstrap.bundle.min.js`                | All pages                                                                                |
 | HTMX            | 1.9.12  | `static/js/htmx.min.js`                                                            | All public pages (loaded in `base.html`): bio.tools prefill, inline field validation, catalogue; admin submission list |
-| Tom-Select      | 2.3.1   | `static/css/tom-select.bootstrap5.min.css`, `static/js/tom-select.complete.min.js` | Affiliation combobox (`submitter_affiliation`, `host_institute`)                         |
+| Tom-Select      | 2.7.0   | `static/css/tom-select.bootstrap5.min.css`, `static/js/tom-select.complete.min.js` | Affiliation combobox (`submitter_affiliation`, `host_institute`)                         |
 | ALTCHA          | 2.3.0   | `static/js/altcha.min.js`                                                          | Registration and edit forms (CAPTCHA widget)                                             |
 | swagger-ui-dist | 5.36.0  | `static/swagger-ui/` (4 files)                                                     | `/api/docs/`                                                                             |
 | ReDoc           | 2.5.4   | `static/redoc/bundles/redoc.standalone.js`                                         | `/api/redoc/`                                                                            |
@@ -58,7 +58,7 @@ WhiteNoise serves all of these through Gunicorn; `collectstatic` runs when the i
 === "Tom-Select"
 
     ```bash
-    VERSION=2.4.1
+    VERSION=2.7.0
     BASE=https://cdn.jsdelivr.net/npm/tom-select@${VERSION}/dist
     curl -sSfL ${BASE}/css/tom-select.bootstrap5.min.css -o static/css/tom-select.bootstrap5.min.css
     curl -sSfL ${BASE}/js/tom-select.complete.min.js -o static/js/tom-select.complete.min.js
