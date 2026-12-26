@@ -5,7 +5,7 @@
 
 # Core framework
 Django==6.0.11
-psycopg[binary]==3.3.3       # PostgreSQL adapter (psycopg3)
+psycopg[binary]==3.3.11      # PostgreSQL adapter (psycopg3)
 
 # Configuration
 
